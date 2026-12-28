@@ -11,6 +11,15 @@ export const LISTING_IMAGE_BUCKET = "listing-images";
 
 let client: S3Client | undefined;
 
+export function isListingImageStorageConfigured(): boolean {
+  return Boolean(
+    process.env.AWS_REGION
+    && process.env.AWS_ENDPOINT_URL_S3
+    && process.env.AWS_ACCESS_KEY_ID
+    && process.env.AWS_SECRET_ACCESS_KEY,
+  );
+}
+
 function getS3Client(): S3Client {
   const region = process.env.AWS_REGION;
   const endpoint = process.env.AWS_ENDPOINT_URL_S3;

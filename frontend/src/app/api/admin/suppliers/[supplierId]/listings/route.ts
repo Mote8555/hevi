@@ -3,7 +3,12 @@ import type { PoolClient } from "pg";
 import { adminAccessResponse, getAdminAccess, hasSameOrigin } from "@/lib/admin-access";
 import { imageExtensionFor, validateListingInput } from "@/lib/admin-validation";
 import { getPool } from "@/lib/db";
-import { deleteListingImages, listingImageStorageKey, storeListingImage } from "@/lib/listing-storage";
+import {
+  deleteListingImages,
+  isListingImageStorageConfigured,
+  listingImageStorageKey,
+  storeListingImage,
+} from "@/lib/listing-storage";
 
 export const runtime = "nodejs";
 
@@ -126,6 +131,11 @@ export async function POST(
     const slug = makeListingSlug(parsed.value.title, listingId);
     const imageResult = await prepareImages(formData, listingId);
     if ("error" in imageResult) return Response.json({ error: imageResult.error }, { status: 400 });
+    if (imageResult.images.length && !isListingImageStorageConfigured()) {
+      return Response.json({
+        error: "Listing photo storage is not configured. Set AWS_REGION, AWS_ENDPOINT_URL_S3, AWS_ACCESS_KEY_ID, and AWS_SECRET_ACCESS_KEY, or remove the photo and retry.",
+      }, { status: 503 });
+    }
 
     const uploadedKeys: string[] = [];
     let client: PoolClient | undefined;
