@@ -48,7 +48,13 @@ export default async function ListingPage({ params }: ListingPageProps) {
             <div className="detail-photo">
               <Image alt={listing.imageAlt} fill priority sizes="(max-width: 760px) 100vw, 60vw" src={listing.image} unoptimized />
             </div>
-            <div className="sample-page-notice"><InfoBanner>This is representative category imagery. Confirm specifications, availability, and final terms directly with the supplier.</InfoBanner></div>
+            <div className="sample-page-notice">
+              <InfoBanner>
+                {listing.imageSource === "supplier"
+                  ? "Supplier-provided photo. Confirm specifications, availability, and final terms directly with the supplier."
+                  : "Representative category imagery. Confirm specifications, availability, and final terms directly with the supplier."}
+              </InfoBanner>
+            </div>
             <section className="content-panel">
               <h2>Equipment details</h2>
               <p>{listing.description}</p>

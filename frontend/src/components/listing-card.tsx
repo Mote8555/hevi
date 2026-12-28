@@ -19,7 +19,7 @@ export function ListingCard({ listing }: { listing: EquipmentListing }) {
           unoptimized
           width={760}
         />
-        <span className="sample-image-label">Category photo</span>
+        <span className="sample-image-label">{listing.imageSource === "supplier" ? "Supplier photo" : "Category photo"}</span>
       </Link>
       <div className="listing-card-body">
         <div className="listing-card-topline">

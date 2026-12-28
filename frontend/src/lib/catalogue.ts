@@ -23,6 +23,7 @@ export type EquipmentListing = {
   operatorAvailable: boolean;
   image: string;
   imageAlt: string;
+  imageSource: "supplier" | "category";
 };
 
 const categoryImages: Record<string, { image: string; imageAlt: string }> = {

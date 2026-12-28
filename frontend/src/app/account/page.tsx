@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth/server";
 import { SignOutButton } from "@/components/auth/auth-navigation";
 import { InfoBanner, PageShell } from "@/components/site-shell";
+import { hasAppAdminRole } from "@/lib/admin-access";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Your account",
@@ -15,6 +17,7 @@ export default async function AccountPage() {
   const { data: session, error } = await auth.getSession();
   if (error) throw new Error(`Unable to load your account session: ${error.message}`);
   if (!session?.user) redirect("/auth/sign-in?redirectTo=%2Faccount");
+  const isAdmin = session.user.emailVerified && await hasAppAdminRole(session.user.id);
 
   return (
     <PageShell>
@@ -26,9 +29,10 @@ export default async function AccountPage() {
         </section>
         <section className="account-panel">
           <InfoBanner>
-            Your account is authenticated. Accounts do not have renter, supplier, or admin roles, and marketplace management is not available here.
+            Your account can use the renter-facing features. Supplier workspaces are not available, and marketplace admin access requires a separate verified account grant.
           </InfoBanner>
           <div className="account-actions">
+            {isAdmin && <Link className="button button-secondary" href="/admin">Admin dashboard</Link>}
             <SignOutButton />
           </div>
         </section>

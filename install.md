@@ -31,6 +31,8 @@ psql "$env:DATABASE_URL_DIRECT" -v ON_ERROR_STOP=1 -f ".\database\migrations\002
 if ($LASTEXITCODE -ne 0) { throw "Reference data migration failed" }
 psql "$env:DATABASE_URL_DIRECT" -v ON_ERROR_STOP=1 -f ".\database\migrations\003_listing_slugs_and_enquiry_duration_units.sql"
 if ($LASTEXITCODE -ne 0) { throw "Listing and enquiry migration failed" }
+psql "$env:DATABASE_URL_DIRECT" -v ON_ERROR_STOP=1 -f ".\database\migrations\004_application_admins.sql"
+if ($LASTEXITCODE -ne 0) { throw "Application admin migration failed" }
 ```
 
 Verify the reference data:
@@ -58,7 +60,50 @@ The Neon branch must have Managed Better Auth enabled. Get its Auth URL from the
 
 For production, add the site origin to the branch's trusted domains and configure a custom SMTP provider. Enable email verification and test verification and password-reset messages before launch. Keep localhost access enabled only on development branches. Auth settings are managed per branch; preview/staging and production should use their matching Auth URL.
 
-## 4. Install and launch
+## 4. Provision listing image storage and prepare admin access
+
+The repository's `neon.ts` declares the private `listing-images` bucket. From the repository root, inspect the currently linked branch and bucket changes before provisioning:
+
+```powershell
+neon config status
+neon config plan
+```
+
+Only after confirming the linked branch is the intended environment, apply the bucket declaration:
+
+```powershell
+neon deploy
+```
+
+The bucket and its AWS-compatible credentials are branch-specific. Do not apply a production storage change until you have reviewed the plan. Set these server-only values in `frontend/.env.local` for local development and in Vercel's matching Production/Preview environment settings; retrieve them from that Neon branch:
+
+```dotenv
+AWS_ACCESS_KEY_ID="<branch storage access key>"
+AWS_SECRET_ACCESS_KEY="<branch storage secret key>"
+AWS_ENDPOINT_URL_S3="<branch S3 endpoint>"
+AWS_REGION="<branch region>"
+```
+
+Never commit these values, place them in source control, or prefix them with `NEXT_PUBLIC_`. Use isolated Neon branches and matching storage credentials for Vercel Preview deployments.
+
+After the initial Vercel deployment is available, sign up using an email you control and complete email verification. In the Neon SQL editor for that same branch, find the account ID:
+
+```sql
+SELECT id, email
+FROM neon_auth."user"
+WHERE lower(email) = lower('admin@example.com');
+```
+
+After confirming that the result is the verified account, grant it access:
+
+```sql
+INSERT INTO app_admins (auth_user_id)
+VALUES ('<neon-auth-user-id>');
+```
+
+The `/admin` page and admin APIs require both a verified session and this database grant. Admin-created suppliers are marked verified only after explicit confirmation, and listings are published immediately. The dashboard stores an optional JPEG, PNG, or WebP primary photo (up to 4 MiB) in the private bucket; the app serves it only while its listing is published.
+
+## 5. Install and launch
 
 From the `hevi` directory:
 
@@ -79,7 +124,7 @@ Open [http://localhost:3000](http://localhost:3000). The app provides:
 
 Listing search/detail pages read PostgreSQL on the server. An enquiry is committed together with its sharing and marketing consent records, and the form reports success only after the transaction commits.
 
-## 5. Verify a production build
+## 6. Verify a production build
 
 From `frontend`:
 
@@ -92,7 +137,7 @@ npm run build
 
 Set `DATABASE_URL` in the deployment platform's server-side secret settings before launching the deployed app. Do not set a database URL as `NEXT_PUBLIC_*`.
 
-## 6. Deploy on Vercel
+## 7. Deploy on Vercel
 
 1. Push the reviewed launch commit to the Git provider connected to Vercel. In the Vercel dashboard, import the repository and set **Root Directory** to `frontend`. Let Vercel detect the Next.js framework.
 2. Use Node.js 22.x or newer. Keep the detected npm install command (`npm ci` from `package-lock.json`) and build command (`npm run build`); leave the output directory at the Next.js default.
@@ -101,6 +146,7 @@ Set `DATABASE_URL` in the deployment platform's server-side secret settings befo
    - `DATABASE_URL`: pooled connection string for the production Neon branch.
    - `NEON_AUTH_BASE_URL`: Managed Auth URL for that same production branch.
    - `NEON_AUTH_COOKIE_SECRET`: a newly generated random secret of at least 32 characters.
+   - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, and `AWS_REGION`: credentials and endpoint for the `listing-images` bucket on that same branch.
 
    Do not add `DATABASE_URL_DIRECT` to the app runtime; use it only in a secure migration shell. Do not prefix server secrets with `NEXT_PUBLIC_`. Configure Preview deployments with separate non-production database and Auth values, or disable Preview deployments if no isolated environment is available.
 5. Add the final production origin to the Neon Auth trusted domains, configure a custom SMTP provider, enable email verification, and test verification and password-reset mail. Keep localhost trusted only on development branches.
@@ -111,6 +157,6 @@ Removing the in-app workspace previews does not delete Vercel's Git-based Previe
 
 ## Scope and production notes
 
-This is the initial public catalogue, enquiry backend, and basic identity flow, not a complete marketplace administration system. Accounts do not receive renter/supplier/admin roles, and workspace management interfaces are not available. The former workspace and demo URLs return 404. There is no UI for creating or publishing listings, supplier inbox/notifications, or payment or booking workflow. Add rate limiting, monitoring, backup/restore verification, and privacy/consent review before exposing public enquiry submission to production traffic. Enquiries are stored but are not automatically delivered to suppliers.
+The admin dashboard supports manually granted admins creating verified supplier business records and immediately publishing equipment listings, with one optional primary photo per listing. It does not create supplier accounts or provide supplier workspaces, supplier inbox/notifications, payments, or booking. The former workspace and demo URLs return 404. Add rate limiting, monitoring, backup/restore verification, and privacy/consent review before exposing public enquiry submission to production traffic. Enquiries are stored but are not automatically delivered to suppliers.
 
 The root `sitemap.xml` is a legacy placeholder using the reserved `.example` domain and old static routes; it is outside Vercel's `frontend` root directory. Do not submit it to search engines. Before launch, configure the real domain in the app's metadata and publish an up-to-date sitemap and `robots.txt` from the frontend.

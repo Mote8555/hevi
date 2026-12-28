@@ -26,6 +26,7 @@ type ListingRow = QueryResultRow & {
   condition: EquipmentListing["condition"];
   deliveryAvailable: boolean;
   operatorAvailable: boolean;
+  primaryImageId: string | null;
 };
 
 const listingSelect = `
@@ -44,12 +45,21 @@ const listingSelect = `
     l.rate_unit AS "rateUnit",
     e.condition,
     l.delivery_available AS "deliveryAvailable",
-    l.operator_available AS "operatorAvailable"
+    l.operator_available AS "operatorAvailable",
+    primary_image.id AS "primaryImageId"
   FROM listings l
   JOIN equipment e ON e.id = l.equipment_id
   JOIN equipment_categories c ON c.id = e.category_id
   JOIN supplier_businesses sb ON sb.id = l.supplier_business_id
-  WHERE l.status = 'published'`;
+  LEFT JOIN LATERAL (
+    SELECT li.id
+    FROM listing_images li
+    WHERE li.listing_id = l.id AND li.is_primary = true
+    ORDER BY li.display_order
+    LIMIT 1
+  ) primary_image ON true
+  WHERE l.status = 'published'
+    AND sb.verification_status = 'verified'`;
 
 function mapListing(row: ListingRow): EquipmentListing {
   const presentation = categoryPresentation(row.category);
@@ -68,8 +78,9 @@ function mapListing(row: ListingRow): EquipmentListing {
     condition: row.condition,
     deliveryAvailable: row.deliveryAvailable,
     operatorAvailable: row.operatorAvailable,
-    image: presentation.image,
-    imageAlt: presentation.imageAlt,
+    image: row.primaryImageId ? `/api/listing-images/${row.primaryImageId}` : presentation.image,
+    imageAlt: row.primaryImageId ? row.title : presentation.imageAlt,
+    imageSource: row.primaryImageId ? "supplier" : "category",
   };
 }
 

@@ -11,6 +11,7 @@ The app is in [`frontend/`](./frontend/) and uses PostgreSQL on the server. It c
 - Guest enquiries saved with sharing and optional marketing consent in one database transaction.
 - Neon Managed Auth email/password registration, sign-in, email verification, password reset, and sign-out.
 - A protected `/account` page.
+- A manually granted `/admin` dashboard for verified suppliers, immediately published equipment listings, and optional primary listing photos.
 
 ### Run locally
 
@@ -40,13 +41,13 @@ PostgreSQL migrations and seed data are in [`database/migrations/`](./database/m
 - `POST /api/enquiries` — validates and persists an enquiry and consent records.
 - `/api/auth/*` — proxies authentication requests to Neon Managed Auth.
 
-The category seed migration does not insert equipment or listings. A new database will have an empty public catalogue until real supplier inventory is added and published. See [`database/README.md`](./database/README.md) for migrations and [`databaseguide.md`](./databaseguide.md) for the schema design.
+The category seed migration does not insert equipment or listings. A new database will have an empty public catalogue until an admin adds verified suppliers and publishes listings. See [`database/README.md`](./database/README.md) for migration, first-admin, and storage setup instructions, and [`databaseguide.md`](./databaseguide.md) for the schema design.
 
 Keep database and auth secrets server-side; never commit them or expose them through `NEXT_PUBLIC_*` variables. [`install.md`](./install.md) explains local configuration and deployment setup.
 
 ## Current limitations
 
-- Accounts do not have renter, supplier, or admin roles. Workspace management interfaces are not available.
+- Admin access is controlled by a database allowlist; the dashboard does not create supplier login accounts or provide renter/supplier workspaces.
 - There is no supplier listing-management interface, moderation workflow, or supplier enquiry inbox/notification system.
 - Enquiries are stored, but are not automatically delivered to suppliers.
 - Booking, availability calendars, and payment processing are not implemented.
