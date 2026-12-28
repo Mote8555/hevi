@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth/client";
 
 type Feedback = { type: "success" | "error"; message: string } | null;
@@ -68,30 +68,17 @@ export function SignUpForm() {
     setIsSubmitting(true);
     setFeedback(null);
     try {
-      await authClient.signUp.email({
+      const { error } = await authClient.signUp.email({
         name,
         email,
         password,
-        callbackURL: `${window.location.origin}/auth/verify-email`,
       });
-      let data: Awaited<ReturnType<typeof authClient.getSession>>["data"] = null;
-      let sessionCheckFailed = false;
-      try {
-        ({ data } = await authClient.getSession());
-      } catch {
-        sessionCheckFailed = true;
-      }
-      if (data?.user) {
-        window.location.replace("/account");
+      if (error) {
+        setFeedback({ type: "error", message: messageForAuthError(error, "We could not create your account. Please try again.") });
         return;
       }
       form.reset();
-      setFeedback({
-        type: "success",
-        message: sessionCheckFailed
-          ? "Your account was created, but we could not confirm a signed-in session. Try signing in; if verification is enabled, check your email first."
-          : "Your account was created. If email verification is enabled, check your email before signing in.",
-      });
+      window.location.replace("/auth/verify-email");
     } catch (error) {
       setFeedback({ type: "error", message: messageForAuthError(error, "We could not create your account. Please try again.") });
     } finally {
@@ -141,7 +128,11 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
     setIsSubmitting(true);
     setFeedback(null);
     try {
-      await authClient.signIn.email({ email, password });
+      const { error } = await authClient.signIn.email({ email, password });
+      if (error) {
+        setFeedback({ type: "error", message: messageForAuthError(error, "We could not sign you in. Check your details and try again.") });
+        return;
+      }
       window.location.replace(safeRedirectTo(redirectTo));
     } catch (error) {
       setFeedback({ type: "error", message: messageForAuthError(error, "We could not sign you in. Check your details and try again.") });
@@ -187,10 +178,14 @@ export function ForgotPasswordForm() {
     setIsSubmitting(true);
     setFeedback(null);
     try {
-      await authClient.requestPasswordReset({
+      const { error } = await authClient.requestPasswordReset({
         email,
         redirectTo: `${window.location.origin}/auth/reset-password`,
       });
+      if (error) {
+        setFeedback({ type: "error", message: messageForAuthError(error, "We could not request a password reset. Please try again later.") });
+        return;
+      }
       setFeedback({
         type: "success",
         message: "If an account exists for this email, password reset instructions will be sent.",
@@ -241,7 +236,11 @@ export function ResetPasswordForm({ token }: { token?: string }) {
     setIsSubmitting(true);
     setFeedback(null);
     try {
-      await authClient.resetPassword({ newPassword: password, token });
+      const { error } = await authClient.resetPassword({ newPassword: password, token });
+      if (error) {
+        setFeedback({ type: "error", message: messageForAuthError(error, "This reset link is invalid or expired. Request a new one and try again.") });
+        return;
+      }
       setFeedback({ type: "success", message: "Your password has been reset. You can now sign in." });
       form.reset();
     } catch {
@@ -271,29 +270,63 @@ export function ResetPasswordForm({ token }: { token?: string }) {
   );
 }
 
-export function VerifyEmailStatus({ token }: { token?: string }) {
-  const [feedback, setFeedback] = useState<Feedback>(
-    token
-      ? null
-      : { type: "error", message: "No verification token was found. Use the link in your email or request another verification email." },
-  );
+export function VerifyEmailStatus() {
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [feedback, setFeedback] = useState<Feedback>(null);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
-  const started = useRef(false);
 
-  useEffect(() => {
-    if (!token || started.current) return;
-    started.current = true;
-    void authClient.verifyEmail({ query: { token } })
-      .then(() => setFeedback({ type: "success", message: "Your email is verified. You can now sign in." }))
-      .catch(() => setFeedback({ type: "error", message: "This verification link is invalid or expired. Request another verification email below." }));
-  }, [token]);
+  function normalizedEmail(): string | null {
+    const normalized = email.trim().toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) ? normalized : null;
+  }
 
-  async function resendVerification(event: FormEvent<HTMLFormElement>) {
+  async function verifyEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isVerifying) return;
+    const normalized = normalizedEmail();
+    if (!normalized) {
+      setFeedback({ type: "error", message: "Enter a valid email address." });
+      return;
+    }
+    const code = otp.trim();
+    if (!code) {
+      setFeedback({ type: "error", message: "Enter the verification code from your email." });
+      return;
+    }
+
+    setIsVerifying(true);
+    setFeedback(null);
+    try {
+      const { error } = await authClient.emailOtp.verifyEmail({ email: normalized, otp: code });
+      if (error) {
+        setFeedback({ type: "error", message: messageForAuthError(error, "That verification code is invalid or expired. Request a new one and try again.") });
+        return;
+      }
+
+      try {
+        const session = await authClient.getSession();
+        if (!session.error && session.data?.user) {
+          window.location.replace("/account");
+          return;
+        }
+      } catch {
+        setFeedback({ type: "success", message: "Your email is verified. Sign in to continue." });
+        return;
+      }
+      setFeedback({ type: "success", message: "Your email is verified. Sign in to continue." });
+    } catch {
+      setFeedback({ type: "error", message: "We could not verify that code. Request a new one and try again." });
+    } finally {
+      setIsVerifying(false);
+    }
+  }
+
+  async function resendVerification() {
     if (isResending) return;
-    const form = event.currentTarget;
-    const email = String(new FormData(form).get("email") ?? "").trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const normalized = normalizedEmail();
+    if (!normalized) {
       setFeedback({ type: "error", message: "Enter a valid email address." });
       return;
     }
@@ -301,14 +334,17 @@ export function VerifyEmailStatus({ token }: { token?: string }) {
     setIsResending(true);
     setFeedback(null);
     try {
-      await authClient.sendVerificationEmail({
-        email,
-        callbackURL: `${window.location.origin}/auth/verify-email`,
+      const { error } = await authClient.emailOtp.sendVerificationOtp({
+        email: normalized,
+        type: "email-verification",
       });
-      setFeedback({ type: "success", message: "If the account needs verification, a new email will be sent." });
-      form.reset();
+      if (error) {
+        setFeedback({ type: "error", message: messageForAuthError(error, "We could not send a verification code. Please try again later.") });
+        return;
+      }
+      setFeedback({ type: "success", message: "If the account needs verification, a new code will be sent." });
     } catch {
-      setFeedback({ type: "error", message: "We could not request a verification email. Please try again later." });
+      setFeedback({ type: "error", message: "We could not send a verification code. Please try again later." });
     } finally {
       setIsResending(false);
     }
@@ -316,23 +352,48 @@ export function VerifyEmailStatus({ token }: { token?: string }) {
 
   return (
     <div className="auth-form">
-      {feedback
-        ? <AuthFeedback feedback={feedback} />
-        : <p className="auth-feedback" role="status">Verifying your email…</p>}
-      <form className="auth-form" onSubmit={resendVerification}>
+      <form className="auth-form" onSubmit={verifyEmail}>
         <div className="field">
           <label htmlFor="verify-email">Email address</label>
-          <input autoComplete="email" id="verify-email" maxLength={254} name="email" required type="email" />
+          <input
+            autoComplete="email"
+            id="verify-email"
+            maxLength={254}
+            name="email"
+            onChange={(event) => setEmail(event.currentTarget.value)}
+            required
+            type="email"
+            value={email}
+          />
         </div>
-        <button className="button button-secondary" disabled={isResending} type="submit">
-          {isResending ? "Sending…" : "Resend verification email"}
+        <div className="field">
+          <label htmlFor="verify-code">Verification code</label>
+          <input
+            autoComplete="one-time-code"
+            id="verify-code"
+            inputMode="numeric"
+            maxLength={12}
+            name="otp"
+            onChange={(event) => setOtp(event.currentTarget.value)}
+            required
+            type="text"
+            value={otp}
+          />
+        </div>
+        <AuthFeedback feedback={feedback} />
+        <button className="button" disabled={isVerifying || isResending} type="submit">
+          {isVerifying ? "Verifying…" : "Verify email"}
+        </button>
+        <button
+          className="button button-secondary"
+          disabled={isVerifying || isResending}
+          onClick={() => void resendVerification()}
+          type="button"
+        >
+          {isResending ? "Sending…" : "Resend code"}
         </button>
       </form>
-      {feedback && (
-        <p className="auth-switch">
-          <Link href="/auth/sign-in">Go to sign in</Link>
-        </p>
-      )}
+      <p className="auth-switch"><Link href="/auth/sign-in">Go to sign in</Link></p>
     </div>
   );
 }

@@ -12,7 +12,8 @@ export function AuthNavigation() {
   useEffect(() => {
     let active = true;
     void authClient.getSession()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) throw error;
         if (active) setUser(data?.user ? { name: data.user.name, email: data.user.email } : null);
       })
       .catch(() => {
@@ -35,7 +36,8 @@ export function SignOutButton() {
     setIsSigningOut(true);
     setError("");
     try {
-      await authClient.signOut();
+      const { error: signOutError } = await authClient.signOut();
+      if (signOutError) throw signOutError;
       window.location.replace("/");
     } catch {
       setError("Could not sign you out. Please try again.");

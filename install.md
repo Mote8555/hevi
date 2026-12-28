@@ -58,7 +58,7 @@ NEON_AUTH_COOKIE_SECRET="<random secret of at least 32 characters>"
 
 The Neon branch must have Managed Better Auth enabled. Get its Auth URL from the branch settings and generate a new cookie secret (for example, `openssl rand -base64 32`). Add both values only to server-side environment settings; never use a `NEXT_PUBLIC_*` name. The `.env.local` file is ignored by Git.
 
-For production, add the site origin to the branch's trusted domains and configure a custom SMTP provider. Enable email verification and test verification and password-reset messages before launch. Keep localhost access enabled only on development branches. Auth settings are managed per branch; preview/staging and production should use their matching Auth URL.
+For production, add the site origin to the branch's trusted domains and configure a custom SMTP provider. Enable email verification at sign-up, require verified email, and select the **OTP verification code** method; the app's `/auth/verify-email` page accepts that code. Test verification and password-reset messages before launch. Keep localhost access enabled only on development branches. Auth settings are managed per branch; preview/staging and production should use their matching Auth URL.
 
 ## 4. Provision listing image storage and prepare admin access
 
