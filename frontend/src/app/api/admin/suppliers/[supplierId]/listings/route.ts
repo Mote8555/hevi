@@ -152,11 +152,7 @@ export async function POST(
           id, supplier_business_id, category_id, inventory_type, equipment_name, brand, model,
           year_of_manufacture, description, condition, quantity_total, quantity_available
         )
-        VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-          CASE WHEN $4 = 'quantity' THEN $11 ELSE NULL END,
-          CASE WHEN $4 = 'quantity' THEN $11 ELSE NULL END
-        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::integer, $11::integer)
       `, [
         equipmentId,
         supplierId,
