@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InfoBanner, PageShell } from "@/components/site-shell";
+import {PageShell } from "@/components/site-shell";
 
 export const metadata: Metadata = {
   title: "How equipment hire enquiries work",
@@ -8,10 +8,10 @@ export const metadata: Metadata = {
 };
 
 const steps = [
-  ["Find equipment", "Browse published equipment listings. Confirm specifications and availability with the supplier."],
-  ["Send an enquiry", "Share a preferred contact method, project area, dates, and requirements. Your enquiry is saved and shared with the selected supplier."],
-  ["Review the supplier response", "Discuss the quote, delivery, operator needs, and hire terms directly with the supplier."],
-  ["Confirm independently", "An enquiry is not a booking. Confirm rates, availability, and terms with the supplier before making arrangements."],
+  ["Find equipment", "Browse published equipment listings. Confirm specifications and availability with our suppliers."],
+  ["Send an enquiry", "Share a preferred contact method, project area, dates, and requirements. Your enquiry is saved and shared with the  supplier."],
+  ["Review the supplier response", "Quote, delivery, operator needs, and hire terms directly with the supplier."],
+  ["Confirmation", "Confirm rates, availability, and terms with the supplier "],
 ];
 
 export default function HowItWorksPage() {
@@ -19,11 +19,10 @@ export default function HowItWorksPage() {
     <PageShell>
       <main className="page-main shell">
         <section className="page-heading">
-          <span className="eyebrow">A clear path from search to supplier</span>
+          <span className="eyebrow">A clear path from search to Hire</span>
           <h1>How it works</h1>
-          <p className="lead">Browse, enquire, and confirm the details directly with the equipment supplier.</p>
+          <p className="lead">Browse, enquire, and confirm the details directly with our suppliers.</p>
         </section>
-        <InfoBanner>Confirm specifications, availability, and hire terms directly with each supplier.</InfoBanner>
         <section className="section-compact steps-grid" aria-label="Hiring steps">
           {steps.map(([title, description], index) => (
             <article className="content-panel step-card" key={title}>

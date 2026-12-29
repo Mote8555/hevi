@@ -33,7 +33,6 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           <span className="eyebrow">Equipment category</span>
           <h1>{category.name}</h1>
           <p className="lead">{category.description} Browse published listings and enquire to confirm details directly.</p>
-          <InfoBanner>Confirm specifications, availability, and hire terms directly with each supplier.</InfoBanner>
         </section>
         <section aria-labelledby="category-listings" className="section-compact">
           <div className="results-bar">

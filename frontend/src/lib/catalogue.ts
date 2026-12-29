@@ -57,6 +57,8 @@ const categoryImages: Record<string, { image: string; imageAlt: string }> = {
   },
 };
 
+export const equipmentCategorySlides = Object.values(categoryImages);
+
 export function categoryPresentation(slug: string): { image: string; imageAlt: string } {
   return categoryImages[slug] ?? categoryImages["heavy-construction-machinery"];
 }

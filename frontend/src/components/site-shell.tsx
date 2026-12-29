@@ -19,7 +19,7 @@ export function SiteHeader() {
       <div className="shell header-inner">
         <Link className="brand" href="/" aria-label="hevi hevi home">
           <span className="brand-mark" aria-hidden="true">H</span>
-          <span>hevi <strong>hevi</strong></span>
+          <span>Hevi <strong>Hevi</strong></span>
         </Link>
         <nav className="main-nav" aria-label="Main navigation">
           {navigation.map((item) => {
@@ -53,16 +53,16 @@ export function SiteFooter() {
         <div>
           <Link className="brand brand-footer" href="/">
             <span className="brand-mark" aria-hidden="true">H</span>
-            <span>hevi <strong>hevi</strong></span>
+            <span>Hevi <strong>Hevi</strong></span>
           </Link>
-          <p>Construction equipment discovery and enquiry marketplace.</p>
+          <p>HeviHevi is a Construction equipment discovery and enquiry marketplace. Based in Kenya,we offer a wide range of construction equipments for hire including skilled operators.</p>
         </div>
         <div>
           <h2>Explore</h2>
           <Link href="/equipment">All equipment</Link>
           <Link href="/how-it-works">How it works</Link>
         </div>
-        <p className="footer-note">Confirm listing details directly with suppliers before making arrangements.</p>
+        <p className="footer-note">© {new Date().getFullYear()} Hevi Hevi. All rights reserved.</p>
       </div>
     </footer>
   );

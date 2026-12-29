@@ -36,7 +36,6 @@ export default async function EquipmentPage({ searchParams }: { searchParams: Pr
           <h1>Find equipment by category.</h1>
           <p className="lead">Search published equipment and explore supplier listings. Confirm availability, prices, and service areas directly.</p>
           <SearchForm categories={categories} query={query} category={category} county={county} />
-          <div className="sample-page-notice"><InfoBanner>Listings are published by suppliers. Confirm details directly before making arrangements.</InfoBanner></div>
         </section>
         <section aria-labelledby="catalogue-results-title" className="section-compact">
           <div className="results-bar">
