@@ -1,5 +1,6 @@
 import { getPool } from "@/lib/db";
 import { validateEnquiryInput } from "@/lib/enquiry-validation";
+import { auth } from "@/lib/auth/server";
 import type { PoolClient } from "pg";
 
 export async function POST(request: Request) {
@@ -21,6 +22,9 @@ export async function POST(request: Request) {
   let client: PoolClient | undefined;
 
   try {
+    const { data: session, error: sessionError } = await auth.getSession();
+    if (sessionError) throw new Error(`Unable to load the current session: ${sessionError.message}`);
+
     client = await getPool().connect();
     await client.query("BEGIN");
     const listing = await client.query<{ id: string; supplier_business_id: string }>(
@@ -37,14 +41,15 @@ export async function POST(request: Request) {
 
     const savedEnquiry = await client.query<{ id: string }>(
       `INSERT INTO enquiries (
-         listing_id, supplier_business_id, contact_name, contact_phone, contact_email,
+         listing_id, supplier_business_id, auth_user_id, contact_name, contact_phone, contact_email,
          project_location, message, requested_start_date, requested_duration,
          requested_duration_unit, preferred_contact_method
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING id`,
       [
         listing.rows[0].id,
         listing.rows[0].supplier_business_id,
+        session?.user?.id ?? null,
         enquiry.name,
         enquiry.phone,
         enquiry.email,
