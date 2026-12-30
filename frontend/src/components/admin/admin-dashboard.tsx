@@ -2,19 +2,47 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-
-type AdminSupplier = {
-  id: string;
-  businessName: string;
-  businessEmail: string | null;
-  businessPhone: string | null;
-  county: string | null;
-  town: string | null;
-  listingCount: number;
-};
+import type { AdminEnquirySummary, AdminSupplierSummary } from "@/lib/admin-types";
 
 type AdminCategory = { id: string; slug: string; name: string };
 type Feedback = { type: "success" | "error"; message: string } | null;
+type AdminSupplier = AdminSupplierSummary;
+type EnquiryStatus = AdminEnquirySummary["status"];
+
+const enquiryStatuses: EnquiryStatus[] = ["new", "viewed", "responded", "quoted", "closed", "spam"];
+
+function statusLabel(status: string): string {
+  return status.replace(/_/g, " ");
+}
+
+function enquiryDetails(enquiry: AdminEnquirySummary) {
+  return (
+    <>
+      <div className="admin-enquiry-heading">
+        <strong>{enquiry.contactName}</strong>
+        <span className={`admin-status ${enquiry.status}`}>{statusLabel(enquiry.status)}</span>
+        <time dateTime={enquiry.createdAt}>
+          {new Date(enquiry.createdAt).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })}
+        </time>
+      </div>
+      <p className="muted">{enquiry.listingTitle} · {enquiry.equipmentName}</p>
+      <p>{enquiry.message}</p>
+      <p className="muted">
+        {[enquiry.contactPhone, enquiry.contactEmail, enquiry.projectLocation, `Preferred contact: ${enquiry.preferredContactMethod}`]
+          .filter(Boolean).join(" · ")}
+      </p>
+      {(enquiry.requestedStartDate || enquiry.requestedDuration) && (
+        <p className="muted">
+          {enquiry.requestedStartDate ? `Start: ${enquiry.requestedStartDate}` : ""}
+          {enquiry.requestedStartDate && enquiry.requestedDuration ? " · " : ""}
+          {enquiry.requestedDuration
+            ? `Duration: ${enquiry.requestedDuration} ${enquiry.requestedDurationUnit ?? ""}`
+            : ""}
+        </p>
+      )}
+    </>
+  );
+}
 
 async function responseError(response: Response, fallback: string): Promise<string> {
   try {
@@ -36,7 +64,18 @@ export function AdminDashboard({
   const [suppliers, setSuppliers] = useState(initialSuppliers);
   const [supplierFeedback, setSupplierFeedback] = useState<Feedback>(null);
   const [listingFeedback, setListingFeedback] = useState<Record<string, Feedback>>({});
+  const [enquiryFeedback, setEnquiryFeedback] = useState<Record<string, Feedback>>({});
+  const [updatingEnquiries, setUpdatingEnquiries] = useState<Record<string, boolean>>({});
   const [isCreatingSupplier, setIsCreatingSupplier] = useState(false);
+
+  async function reloadSuppliers() {
+    const response = await fetch("/api/admin/suppliers", { cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(await responseError(response, "Could not reload supplier data."));
+    }
+    const result = await response.json() as { suppliers: AdminSupplier[] };
+    setSuppliers(result.suppliers);
+  }
 
   async function createSupplier(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,11 +100,14 @@ export function AdminDashboard({
       const result = await response.json() as { supplier: { id: string; businessName: string } };
       setSuppliers((current) => [{
         ...result.supplier,
+        verificationStatus: "verified",
         businessEmail: typeof body.businessEmail === "string" && body.businessEmail ? body.businessEmail : null,
         businessPhone: typeof body.businessPhone === "string" && body.businessPhone ? body.businessPhone : null,
         county: typeof body.county === "string" && body.county ? body.county : null,
         town: typeof body.town === "string" && body.town ? body.town : null,
         listingCount: 0,
+        equipment: [],
+        enquiries: [],
       }, ...current]);
       form.reset();
       router.refresh();
@@ -110,10 +152,22 @@ export function AdminDashboard({
         return;
       }
       form.reset();
-      router.refresh();
       setSuppliers((current) => current.map((supplier) => (
         supplier.id === supplierId ? { ...supplier, listingCount: supplier.listingCount + 1 } : supplier
       )));
+      router.refresh();
+      try {
+        await reloadSuppliers();
+      } catch {
+        setListingFeedback((current) => ({
+          ...current,
+          [supplierId]: {
+            type: "error",
+            message: "Listing published, but dashboard data could not be reloaded. Refresh the page to see the listing.",
+          },
+        }));
+        return;
+      }
       setListingFeedback((current) => ({ ...current, [supplierId]: { type: "success", message: "Listing published successfully." } }));
     } catch {
       setListingFeedback((current) => ({ ...current, [supplierId]: { type: "error", message: "Could not reach the admin service. Please try again." } }));
@@ -122,12 +176,91 @@ export function AdminDashboard({
     }
   }
 
+  async function updateEnquiryStatus(
+    event: FormEvent<HTMLFormElement>,
+    supplierId: string,
+    enquiryId: string,
+  ) {
+    event.preventDefault();
+    if (updatingEnquiries[enquiryId]) return;
+    const formData = new FormData(event.currentTarget);
+    const status = formData.get("status");
+
+    setUpdatingEnquiries((current) => ({ ...current, [enquiryId]: true }));
+    setEnquiryFeedback((current) => ({ ...current, [enquiryId]: null }));
+    try {
+      const response = await fetch(`/api/admin/enquiries/${enquiryId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!response.ok) {
+        const message = await responseError(response, "Could not update enquiry status.");
+        setEnquiryFeedback((current) => ({
+          ...current,
+          [enquiryId]: { type: "error", message },
+        }));
+        return;
+      }
+      const result = await response.json() as { enquiry: { id: string; status: EnquiryStatus } };
+      setSuppliers((current) => current.map((supplier) => supplier.id === supplierId
+        ? {
+          ...supplier,
+          enquiries: supplier.enquiries.map((enquiry) => enquiry.id === result.enquiry.id
+            ? { ...enquiry, status: result.enquiry.status }
+            : enquiry),
+        }
+        : supplier));
+      router.refresh();
+      setEnquiryFeedback((current) => ({
+        ...current,
+        [enquiryId]: { type: "success", message: "Enquiry status updated." },
+      }));
+    } catch {
+      setEnquiryFeedback((current) => ({
+        ...current,
+        [enquiryId]: { type: "error", message: "Could not reach the admin service. Please try again." },
+      }));
+    } finally {
+      setUpdatingEnquiries((current) => ({ ...current, [enquiryId]: false }));
+    }
+  }
+
+  function enquiryStatusForm(supplierId: string, enquiry: AdminEnquirySummary) {
+    return (
+      <>
+        <form
+          className="admin-enquiry-actions"
+          onSubmit={(event) => void updateEnquiryStatus(event, supplierId, enquiry.id)}
+        >
+          <label htmlFor={`enquiry-status-${enquiry.id}`}>Update status</label>
+          <select defaultValue={enquiry.status} id={`enquiry-status-${enquiry.id}`} name="status">
+            {enquiryStatuses.map((status) => (
+              <option key={status} value={status}>{statusLabel(status)}</option>
+            ))}
+          </select>
+          <button className="button button-secondary" disabled={updatingEnquiries[enquiry.id]} type="submit">
+            {updatingEnquiries[enquiry.id] ? "Saving…" : "Save status"}
+          </button>
+        </form>
+        {enquiryFeedback[enquiry.id] && (
+          <p
+            className={`admin-feedback ${enquiryFeedback[enquiry.id]?.type}`}
+            role={enquiryFeedback[enquiry.id]?.type === "error" ? "alert" : "status"}
+          >
+            {enquiryFeedback[enquiry.id]?.message}
+          </p>
+        )}
+      </>
+    );
+  }
+
   return (
     <main className="page-main shell admin-page">
       <section className="page-heading">
         <span className="eyebrow">Marketplace administration</span>
         <h1>Admin dashboard</h1>
-        <p className="lead">Create verified supplier records and publish their equipment listings.</p>
+        <p className="lead">Manage suppliers, equipment listings, and incoming enquiries.</p>
       </section>
 
       <section className="admin-panel">
@@ -190,19 +323,111 @@ export function AdminDashboard({
           ? <p className="empty-state">No suppliers have been added yet.</p>
           : (
             <div className="admin-supplier-list">
-              {suppliers.map((supplier) => (
+              {suppliers.map((supplier) => {
+                const pendingEnquiries = supplier.enquiries.filter(
+                  (enquiry) => enquiry.status !== "closed" && enquiry.status !== "spam",
+                );
+                const finishedEnquiries = supplier.enquiries.filter((enquiry) => enquiry.status === "closed");
+                const spamEnquiries = supplier.enquiries.filter((enquiry) => enquiry.status === "spam");
+                return (
                 <details className="admin-supplier" key={supplier.id}>
                   <summary>
                     <span>
                       <strong>{supplier.businessName}</strong>
                       <small>{[supplier.town, supplier.county].filter(Boolean).join(", ") || "Location not provided"}</small>
+                      <small className={`admin-status ${supplier.verificationStatus}`}>
+                        {statusLabel(supplier.verificationStatus)}
+                      </small>
                     </span>
-                    <span className="admin-supplier-count">{supplier.listingCount} listing{supplier.listingCount === 1 ? "" : "s"}</span>
+                    <span className="admin-supplier-count">
+                      {supplier.equipment.length} equipment · {supplier.listingCount} listing{supplier.listingCount === 1 ? "" : "s"}
+                    </span>
                   </summary>
                   <div className="admin-supplier-content">
                     <p className="muted">
                       {[supplier.businessEmail, supplier.businessPhone].filter(Boolean).join(" · ") || "No business contact details"}
                     </p>
+                    <h3>Equipment and listings</h3>
+                    {supplier.equipment.length === 0
+                      ? <p className="empty-state">No equipment has been added for this supplier.</p>
+                      : (
+                        <div className="admin-equipment-list">
+                          {supplier.equipment.map((equipment) => (
+                            <article className="admin-equipment" key={equipment.id}>
+                              <div>
+                                <strong>{equipment.equipmentName}</strong>
+                                <p className="muted">
+                                  {[equipment.categoryName, equipment.brand, equipment.model, equipment.yearOfManufacture]
+                                    .filter(Boolean).join(" · ")}
+                                  {equipment.condition ? ` · ${statusLabel(equipment.condition)}` : ""}
+                                </p>
+                                {equipment.inventoryType === "quantity" && (
+                                  <p className="muted">
+                                    {equipment.quantityAvailable} of {equipment.quantityTotal} available
+                                  </p>
+                                )}
+                              </div>
+                              {equipment.listings.length === 0
+                                ? <p className="muted">No listing</p>
+                                : (
+                                  <ul className="admin-listing-list">
+                                    {equipment.listings.map((listing) => (
+                                      <li key={listing.id}>
+                                        <strong>{listing.title}</strong>
+                                        <span className={`admin-status ${listing.status}`}>{statusLabel(listing.status)}</span>
+                                        <span>KES {Number(listing.hireRate).toLocaleString()} / {listing.rateUnit}</span>
+                                        {[listing.town, listing.county].filter(Boolean).length > 0
+                                          && <span>{[listing.town, listing.county].filter(Boolean).join(", ")}</span>}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                            </article>
+                          ))}
+                        </div>
+                      )}
+                    <section className="admin-enquiries">
+                        <p className="muted">Pending includes every non-spam enquiry until it is closed. Spam is listed separately.</p>
+                      <h3>Pending enquiries ({pendingEnquiries.length})</h3>
+                      {pendingEnquiries.length === 0
+                        ? <p className="empty-state">No pending enquiries.</p>
+                        : (
+                          <div className="admin-enquiry-list">
+                            {pendingEnquiries.map((enquiry) => (
+                              <article className="admin-enquiry" key={enquiry.id}>
+                                {enquiryDetails(enquiry)}
+                                {enquiryStatusForm(supplier.id, enquiry)}
+                              </article>
+                            ))}
+                          </div>
+                        )}
+                      <h3>Finished enquiries ({finishedEnquiries.length})</h3>
+                      {finishedEnquiries.length === 0
+                        ? <p className="empty-state">No finished enquiries.</p>
+                        : (
+                          <div className="admin-enquiry-list">
+                            {finishedEnquiries.map((enquiry) => (
+                              <article className="admin-enquiry" key={enquiry.id}>
+                                {enquiryDetails(enquiry)}
+                                {enquiryStatusForm(supplier.id, enquiry)}
+                              </article>
+                            ))}
+                          </div>
+                        )}
+                      {spamEnquiries.length > 0 && (
+                        <>
+                          <h3>Spam enquiries ({spamEnquiries.length})</h3>
+                          <div className="admin-enquiry-list">
+                            {spamEnquiries.map((enquiry) => (
+                              <article className="admin-enquiry" key={enquiry.id}>
+                                {enquiryDetails(enquiry)}
+                                {enquiryStatusForm(supplier.id, enquiry)}
+                              </article>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </section>
                     <h3>Add equipment and publish a listing</h3>
                     <form className="admin-form" onSubmit={(event) => void createListing(event, supplier.id)}>
                       <div className="admin-form-grid">
@@ -319,7 +544,8 @@ export function AdminDashboard({
                     </form>
                   </div>
                 </details>
-              ))}
+                );
+              })}
             </div>
           )}
       </section>

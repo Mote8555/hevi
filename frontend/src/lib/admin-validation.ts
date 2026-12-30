@@ -29,6 +29,8 @@ export type ListingInput = {
   operatorAvailable: boolean;
 };
 
+export type AdminEnquiryStatus = "new" | "viewed" | "responded" | "quoted" | "closed" | "spam";
+
 type ValidationResult<T> = { value: T } | { error: string };
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -181,6 +183,23 @@ export function validateListingInput(value: unknown): ValidationResult<ListingIn
       operatorAvailable: row.operatorAvailable === true,
     },
   };
+}
+
+export function validateAdminEnquiryStatus(value: unknown): ValidationResult<AdminEnquiryStatus> {
+  const row = recordOf(value);
+  if (!row) return { error: "Submit a valid enquiry status." };
+
+  switch (row.status) {
+    case "new":
+    case "viewed":
+    case "responded":
+    case "quoted":
+    case "closed":
+    case "spam":
+      return { value: row.status };
+    default:
+      return { error: "Choose a valid enquiry status." };
+  }
 }
 
 export function imageExtensionFor(bytes: Uint8Array): "jpg" | "png" | "webp" | null {

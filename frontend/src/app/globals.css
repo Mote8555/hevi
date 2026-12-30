@@ -179,10 +179,30 @@ p { margin: 0; }
 .admin-supplier-content > p { margin-bottom: 10px; }
 .admin-supplier-content .field-help { display: block; }
 .admin-supplier-content .admin-confirmation { margin-block: 10px; }
+.admin-equipment-list, .admin-enquiry-list { display: grid; gap: 12px; }
+.admin-equipment, .admin-enquiry { border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.admin-equipment > div > p, .admin-enquiry > p { margin-block: 6px; }
+.admin-listing-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.admin-listing-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; border-top: 1px solid var(--line); padding-top: 10px; font-size: .86rem; }
+.admin-status { display: inline-flex; border-radius: 999px; padding: 3px 9px; background: #efede7; color: #45463f; font-size: .74rem; font-weight: 750; text-transform: capitalize; }
+.admin-status.published, .admin-status.closed, .admin-status.responded, .admin-status.quoted, .admin-status.verified { background: #e5efe5; color: #315d37; }
+.admin-status.paused, .admin-status.pending, .admin-status.pending_review, .admin-status.new, .admin-status.viewed { background: #fbf0d9; color: #785415; }
+.admin-status.rejected, .admin-status.archived, .admin-status.spam, .admin-status.suspended { background: #f8e5e2; color: #8b382d; }
+.admin-enquiries { margin-top: 30px; }
+.admin-enquiry-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.admin-enquiry-heading time { margin-left: auto; color: var(--muted); font-size: .8rem; }
+.admin-enquiry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.admin-enquiry-actions label { font-size: .85rem; font-weight: 700; }
+.admin-enquiry-actions select { width: auto; min-width: 140px; }
+.admin-enquiry-actions .button { padding: 9px 13px; }
 @media (max-width: 680px) {
   .admin-form-grid { grid-template-columns: 1fr; }
   .admin-panel, .admin-supplier-content { padding: 17px; }
   .admin-supplier summary { padding: 15px; }
+  .admin-enquiry-heading time { margin-left: 0; }
+  .admin-enquiry-actions { align-items: stretch; }
+  .admin-enquiry-actions label { flex-basis: 100%; }
+  .admin-enquiry-actions select, .admin-enquiry-actions .button { flex: 1; }
 }
 .listing-card-body { padding: 15px 16px 17px; }
 .listing-card-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

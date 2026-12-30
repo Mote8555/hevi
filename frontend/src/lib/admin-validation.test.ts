@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { imageExtensionFor, validateListingInput, validateSupplierInput } from "./admin-validation";
+import {
+  imageExtensionFor,
+  validateAdminEnquiryStatus,
+  validateListingInput,
+  validateSupplierInput,
+} from "./admin-validation";
 
 test("requires explicit supplier verification before creating a supplier", () => {
   const input = {
@@ -40,6 +45,13 @@ test("accepts valid listing data and rejects invalid rate or category values", (
   }
   assert.ok("error" in validateListingInput({ ...input, hireRate: "0" }));
   assert.ok("error" in validateListingInput({ ...input, categoryId: "not-a-uuid" }));
+});
+
+test("accepts supported enquiry statuses and rejects invalid status updates", () => {
+  assert.deepEqual(validateAdminEnquiryStatus({ status: "closed" }), { value: "closed" });
+  assert.deepEqual(validateAdminEnquiryStatus({ status: "spam" }), { value: "spam" });
+  assert.ok("error" in validateAdminEnquiryStatus({ status: "finished" }));
+  assert.ok("error" in validateAdminEnquiryStatus(null));
 });
 
 test("accepts only recognized JPEG, PNG, and WebP file signatures", () => {
